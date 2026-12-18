@@ -42,10 +42,6 @@
                                 {{ __('admin.activate') }}
                             </button>
                         @endif
-                        <button wire:click="extendTrial(14)"
-                                class="px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 dark:text-blue-400 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-md hover:bg-blue-100 dark:hover:bg-blue-900/50">
-                            {{ __('admin.extend_trial') }}
-                        </button>
                     </div>
                 </div>
             </div>
@@ -142,8 +138,8 @@
 
                 {{-- Sidebar --}}
                 <div class="space-y-6">
-                    {{-- Manual Plan Override --}}
-                    <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6 border-2 {{ $clinic->is_manual_plan ? 'border-amber-400 dark:border-amber-600' : 'border-transparent' }}">
+                    {{-- Courtesy gift. Free signups are also stored as manual plans; those are not gifts. --}}
+                    <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6 border-2 {{ $clinic->isCourtesyPlan() ? 'border-amber-400 dark:border-amber-600' : 'border-transparent' }}">
                         <div class="flex items-center justify-between mb-4">
                             <h4 class="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2">
                                 <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -151,48 +147,66 @@
                                 </svg>
                                 {{ __('admin.manual_plan') }}
                             </h4>
-                            @if($clinic->is_manual_plan)
+                            @if($clinic->isCourtesyPlan())
                                 <span class="px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 rounded-full">
-                                    {{ __('general.active') }}
+                                    {{ $clinic->plan?->name ?? $clinic->plan_type }}
                                 </span>
                             @endif
                         </div>
 
-                        @if($clinic->is_manual_plan)
+                        @if($clinic->isCourtesyPlan())
                             <div class="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
                                 <p class="text-xs text-amber-800 dark:text-amber-200 font-medium">{{ __('admin.manual_plan_active_info') }}</p>
-                                <p class="text-xs text-amber-600 dark:text-amber-300 mt-1">
-                                    <span class="font-semibold">{{ __('admin.reason') }}:</span> {{ $clinic->manual_plan_reason }}
-                                </p>
+                                @if($clinic->manual_plan_reason)
+                                    <p class="text-xs text-amber-600 dark:text-amber-300 mt-1">
+                                        <span class="font-semibold">{{ __('admin.reason') }}:</span> {{ $clinic->manual_plan_reason }}
+                                    </p>
+                                @endif
                             </div>
-                            <button wire:click="removeManualPlan" wire:confirm="{{ __('admin.confirm_remove_manual') }}"
-                                    class="w-full px-3 py-2 text-xs font-medium text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/50 transition">
-                                {{ __('admin.remove_manual_plan') }}
-                            </button>
                         @else
                             <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">{{ __('admin.manual_plan_description') }}</p>
-                            <div class="space-y-3">
-                                <div>
-                                    <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{{ __('admin.reason') }}</label>
-                                    <textarea wire:model="manualPlanReason" rows="2" placeholder="{{ __('admin.manual_plan_reason_placeholder') }}"
-                                        class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs"></textarea>
-                                    @error('manualPlanReason') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
-                                </div>
-                                <div class="space-y-1.5">
-                                    @foreach($plans as $plan)
-                                        <button wire:click="assignManualPlan({{ $plan->id }})"
-                                                class="w-full text-left px-3 py-2 text-xs rounded-md border border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-900/30 text-gray-700 dark:text-gray-300 transition">
-                                            <div class="font-medium">{{ $plan->name }}</div>
-                                            <div class="text-xs text-gray-400">
-                                                @if($plan->is_free) {{ __('admin.free') }}
-                                                @elseif($plan->is_enterprise) {{ __('admin.custom') }}
-                                                @else ${{ $plan->monthly_price }}/{{ __('admin.mo') }}
-                                                @endif
-                                            </div>
-                                        </button>
-                                    @endforeach
-                                </div>
+                        @endif
+
+                        @if($subscriptionInfo && $subscriptionInfo['is_live'] && $subscriptionInfo['plan_name'])
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">{{ __('admin.gift_while_paying', ['plan' => $subscriptionInfo['plan_name']]) }}</p>
+                        @endif
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">{{ __('admin.reason') }}</label>
+                                <textarea wire:model="manualPlanReason" rows="2" placeholder="{{ __('admin.manual_plan_reason_placeholder') }}"
+                                    class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-xs"></textarea>
+                                @error('manualPlanReason') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                             </div>
+                            <div class="space-y-1.5">
+                                @foreach($plans as $plan)
+                                    @continue($plan->is_free)
+                                    <button wire:click="assignManualPlan({{ $plan->id }})"
+                                            wire:confirm="{{ __('admin.confirm_gift_plan', ['plan' => $plan->name]) }}"
+                                            class="w-full text-left px-3 py-2 text-xs rounded-md border border-amber-200 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-900/30 text-gray-700 dark:text-gray-300 transition">
+                                        <div class="font-medium">{{ $plan->name }}</div>
+                                        <div class="text-xs text-gray-400">
+                                            @if($plan->is_enterprise) {{ __('admin.custom') }}
+                                            @else ${{ $plan->monthly_price }}/{{ __('admin.mo') }}
+                                            @endif
+                                        </div>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        @if($clinic->isCourtesyPlan())
+                            @if($subscriptionInfo && $subscriptionInfo['is_live'])
+                                <button wire:click="removeManualPlan" wire:confirm="{{ __('admin.confirm_remove_manual') }}"
+                                        class="mt-3 w-full px-3 py-2 text-xs font-medium text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/50 transition">
+                                    {{ __('admin.remove_manual_plan') }}
+                                </button>
+                            @else
+                                <button wire:click="removeManualPlan" wire:confirm="{{ __('admin.confirm_return_to_free') }}"
+                                        class="mt-3 w-full px-3 py-2 text-xs font-medium text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/50 transition">
+                                    {{ __('admin.return_to_free') }}
+                                </button>
+                            @endif
                         @endif
                     </div>
 
@@ -243,7 +257,7 @@
                                     </div>
                                 @endif
 
-                                @if($subscriptionInfo['is_live'] && $clinic->is_manual_plan && $subscriptionInfo['plan_name'])
+                                @if($subscriptionInfo['is_live'] && $clinic->isCourtesyPlan() && $subscriptionInfo['plan_name'])
                                     <div class="mt-2 p-2 bg-amber-50 dark:bg-amber-900/20 rounded text-xs text-amber-700 dark:text-amber-300">
                                         {{ __('admin.pays_but_has', ['pays' => $subscriptionInfo['plan_name'], 'has' => $clinic->plan->name]) }}
                                     </div>

@@ -34,16 +34,6 @@ class Show extends Component
         session()->flash('success', __('admin.clinic_activated'));
     }
 
-    public function extendTrial(int $days = 14): void
-    {
-        $this->ensureSuperAdmin();
-        $this->clinic->update([
-            'status' => 'trial',
-            'trial_ends_at' => now()->addDays($days),
-        ]);
-        session()->flash('success', __('admin.trial_extended', ['days' => $days]));
-    }
-
     public function changePlan(int $planId): void
     {
         $this->ensureSuperAdmin();
@@ -73,17 +63,8 @@ class Show extends Component
             return null;
         }
 
-        $item = $subscription->items->first();
-        $priceId = $item?->price_id;
-
-        // Resolve which plan they're paying for from Paddle price
-        $paidPlan = null;
-        if ($priceId) {
-            $paidPlan = Plan::where('paddle_monthly_price_id', $priceId)
-                ->orWhere('paddle_yearly_price_id', $priceId)
-                ->first();
-        }
-
+        $paidPlan = $this->planFromSubscription($subscription);
+        $priceId = $subscription->items->first()?->price_id;
         $isYearly = $paidPlan && $priceId === $paidPlan->paddle_yearly_price_id;
 
         return [
@@ -153,17 +134,16 @@ class Show extends Component
 
         $plan = Plan::findOrFail($planId);
 
+        if ($plan->is_free) {
+            return;
+        }
+
         $this->clinic->update([
-            'plan_id' => $plan->id,
-            'plan_type' => $plan->slug,
             'is_manual_plan' => true,
             'manual_plan_reason' => $this->manualPlanReason,
-            'max_patients' => $plan->max_patients,
-            'max_appointments_per_month' => $plan->max_appointments_per_month,
-            'max_doctors' => $plan->max_doctors,
-            'max_staff' => $plan->max_staff,
-            'max_storage_bytes' => $plan->max_storage_bytes,
+            'trial_ends_at' => null,
         ]);
+        $this->clinic->applyPlan($plan, activate: $this->clinic->status !== 'suspended');
 
         $this->manualPlanReason = '';
         $this->clinic->refresh();
@@ -173,13 +153,59 @@ class Show extends Component
     public function removeManualPlan(): void
     {
         $this->ensureSuperAdmin();
-        $this->clinic->update([
-            'is_manual_plan' => false,
-            'manual_plan_reason' => null,
-        ]);
 
+        if (! $this->clinic->isCourtesyPlan()) {
+            return;
+        }
+
+        $subscription = $this->preferredSubscription();
+        $hasLiveSubscription = $subscription
+            && $subscription->billing_environment === LiveSubscriptions::ENVIRONMENT
+            && in_array($subscription->status, LiveSubscriptions::openStatuses(), true);
+
+        if ($hasLiveSubscription) {
+            $paidPlan = $this->planFromSubscription($subscription);
+
+            if (! $paidPlan) {
+                session()->flash('error', __('admin.could_not_restore_paddle_plan'));
+
+                return;
+            }
+
+            $this->clinic->update([
+                'is_manual_plan' => false,
+                'manual_plan_reason' => null,
+            ]);
+            $this->clinic->applyPlan($paidPlan, activate: $this->clinic->status !== 'suspended');
+            $this->clinic->refresh();
+            session()->flash('success', __('admin.manual_plan_removed'));
+
+            return;
+        }
+
+        $freePlan = Plan::getFreePlan();
+
+        if (! $freePlan) {
+            session()->flash('error', __('admin.could_not_return_to_free'));
+
+            return;
+        }
+
+        $this->clinic->update([
+            'is_manual_plan' => true,
+            'manual_plan_reason' => null,
+            'trial_ends_at' => null,
+        ]);
+        $this->clinic->applyPlan($freePlan, activate: $this->clinic->status !== 'suspended');
         $this->clinic->refresh();
-        session()->flash('success', __('admin.manual_plan_removed'));
+        session()->flash('success', __('admin.returned_to_free'));
+    }
+
+    private function planFromSubscription(Subscription $subscription): ?Plan
+    {
+        $priceId = $subscription->items->first()?->price_id;
+
+        return $priceId ? Plan::findByPaddlePriceId($priceId) : null;
     }
 
     private function ensureSuperAdmin(): void

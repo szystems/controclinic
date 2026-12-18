@@ -244,18 +244,15 @@ class AdminPanelTest extends TestCase
         $this->assertEquals('active', $clinic->status);
     }
 
-    public function test_admin_clinics_show_extend_trial(): void
+    public function test_admin_clinics_show_does_not_offer_a_trial_extension(): void
     {
         $admin = $this->createSuperAdmin();
-        $clinic = Clinic::factory()->onboarded()->create(['status' => 'active']);
+        $clinic = Clinic::factory()->onboarded()->create(['status' => 'active', 'plan_type' => 'free', 'is_manual_plan' => true]);
 
         Livewire::actingAs($admin)
             ->test(ClinicsShow::class, ['clinic' => $clinic])
-            ->call('extendTrial', 14);
-
-        $clinic->refresh();
-        $this->assertEquals('trial', $clinic->status);
-        $this->assertNotNull($clinic->trial_ends_at);
+            ->assertDontSee(__('admin.extend_trial'))
+            ->assertSee(__('admin.manual_plan_description'));
     }
 
     public function test_admin_clinics_show_change_plan(): void
@@ -368,21 +365,107 @@ class AdminPanelTest extends TestCase
     public function test_admin_can_remove_manual_plan(): void
     {
         $admin = $this->createSuperAdmin();
-        $soloPlan = Plan::create(['name' => 'Solo', 'slug' => 'solo', 'sort_order' => 1, 'is_active' => true]);
+        $freePlan = Plan::create(['name' => 'Free', 'slug' => 'free', 'sort_order' => 0, 'is_active' => true, 'is_free' => true, 'max_patients' => 25]);
+        $soloPlan = Plan::create(['name' => 'Solo', 'slug' => 'solo', 'sort_order' => 1, 'is_active' => true, 'max_patients' => null]);
         $clinic = Clinic::factory()->onboarded()->create([
             'plan_id' => $soloPlan->id,
             'plan_type' => 'solo',
             'is_manual_plan' => true,
             'manual_plan_reason' => 'Regalo',
+            'status' => 'trial',
+            'trial_ends_at' => now()->addDays(14),
         ]);
 
         Livewire::actingAs($admin)
             ->test(ClinicsShow::class, ['clinic' => $clinic])
+            ->assertSee(__('admin.return_to_free'))
+            ->assertDontSee(__('admin.confirm_remove_manual'))
             ->call('removeManualPlan');
 
         $clinic->refresh();
+        $this->assertSame($freePlan->id, $clinic->plan_id);
+        $this->assertSame('free', $clinic->plan_type);
+        $this->assertTrue($clinic->is_manual_plan);
+        $this->assertNull($clinic->manual_plan_reason);
+        $this->assertSame('active', $clinic->status);
+        $this->assertNull($clinic->trial_ends_at);
+        $this->assertSame(25, $clinic->max_patients);
+    }
+
+    public function test_removing_a_gift_with_a_live_subscription_restores_the_paddle_plan(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $soloPlan = Plan::create([
+            'name' => 'Solo',
+            'slug' => 'solo',
+            'sort_order' => 1,
+            'is_active' => true,
+            'paddle_monthly_price_id' => 'pri_solo_monthly',
+            'max_patients' => 100,
+        ]);
+        $groupPlan = Plan::create([
+            'name' => 'Group',
+            'slug' => 'group',
+            'sort_order' => 2,
+            'is_active' => true,
+            'max_patients' => null,
+        ]);
+        $clinic = Clinic::factory()->onboarded()->create([
+            'plan_id' => $groupPlan->id,
+            'plan_type' => 'group',
+            'is_manual_plan' => true,
+            'manual_plan_reason' => 'Regalo',
+        ]);
+        $subscription = $clinic->subscriptions()->create([
+            'type' => 'default',
+            'paddle_id' => 'sub_live_gift',
+            'status' => 'active',
+            'billing_environment' => 'live',
+        ]);
+        $subscription->items()->create([
+            'product_id' => 'pro_solo',
+            'price_id' => 'pri_solo_monthly',
+            'status' => 'active',
+            'quantity' => 1,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(ClinicsShow::class, ['clinic' => $clinic])
+            ->assertSee(__('admin.remove_manual_plan'))
+            ->call('removeManualPlan');
+
+        $clinic->refresh();
+        $this->assertSame($soloPlan->id, $clinic->plan_id);
+        $this->assertSame('solo', $clinic->plan_type);
         $this->assertFalse($clinic->is_manual_plan);
         $this->assertNull($clinic->manual_plan_reason);
+        $this->assertSame(100, $clinic->max_patients);
+    }
+
+    public function test_free_clinic_can_be_gifted_without_mentioning_paddle_control(): void
+    {
+        $admin = $this->createSuperAdmin();
+        Plan::create(['name' => 'Free', 'slug' => 'free', 'sort_order' => 0, 'is_active' => true, 'is_free' => true, 'max_patients' => 25]);
+        $soloPlan = Plan::create(['name' => 'Solo', 'slug' => 'solo', 'sort_order' => 1, 'is_active' => true, 'monthly_price' => 19]);
+        $clinic = Clinic::factory()->onboarded()->create([
+            'plan_type' => 'free',
+            'is_manual_plan' => true,
+            'manual_plan_reason' => null,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(ClinicsShow::class, ['clinic' => $clinic])
+            ->assertSee(__('admin.manual_plan_description'))
+            ->assertSee($soloPlan->name)
+            ->assertDontSee(__('admin.confirm_remove_manual'))
+            ->assertDontSee(__('admin.return_to_free'))
+            ->set('manualPlanReason', 'Regalo de promoción')
+            ->call('assignManualPlan', $soloPlan->id);
+
+        $clinic->refresh();
+        $this->assertSame('solo', $clinic->plan_type);
+        $this->assertTrue($clinic->isCourtesyPlan());
+        $this->assertSame('Regalo de promoción', $clinic->manual_plan_reason);
     }
 
     public function test_paddle_webhook_does_not_override_manual_plan(): void

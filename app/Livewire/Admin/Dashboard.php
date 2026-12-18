@@ -163,7 +163,10 @@ class Dashboard extends Component
 
     public function getManualPlanClinicsProperty(): int
     {
-        return Clinic::where('is_manual_plan', true)->count();
+        $query = Clinic::query();
+        LiveSubscriptions::applyClinicFilter($query, 'courtesy');
+
+        return $query->count();
     }
 
     // --- Recent Transactions ---
