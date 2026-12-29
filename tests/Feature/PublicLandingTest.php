@@ -27,6 +27,32 @@ class PublicLandingTest extends TestCase
             ->assertDontSee('14 días', false);
     }
 
+    public function test_home_page_opens_the_locale_demo_video(): void
+    {
+        $this->assertFileExists(public_path('videos/demo/demo-es.mp4'));
+        $this->assertFileExists(public_path('videos/demo/demo-en.mp4'));
+
+        $this->get('/lang/es');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee(__('public.home_cta_demo'), false)
+            ->assertSee(__('public.home_demo_title'), false)
+            ->assertSee('videos/demo/demo-es.mp4', false)
+            ->assertSee('videos/demo/hero-es.mp4', false)
+            ->assertDontSee('href="#demo"', false);
+
+        $this->get('/lang/en');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee(__('public.home_cta_demo'), false)
+            ->assertSee('videos/demo/demo-en.mp4', false)
+            ->assertSee('videos/demo/hero-en.mp4', false);
+
+        $this->get('/lang/es');
+    }
+
     public function test_home_and_pricing_show_brand_footer(): void
     {
         $this->get(route('home'))

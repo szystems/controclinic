@@ -1,0 +1,147 @@
+{
+  "clinicSlug": "aura-clinic",
+  "baseUrl": "http://127.0.0.1:8090",
+  "ownerEmail": "elena.vargas@aura-clinic.example",
+  "viewport": { "width": 1440, "height": 900 },
+  "scenes": [
+    {
+      "id": "01-dashboard",
+      "path": "/app/aura-clinic",
+      "auth": true,
+      "holdMs": 4500,
+      "hero": true,
+      "es": {
+        "title": "El día de la clínica, en una pantalla",
+        "narration": "ControClinic reúne la agenda, los pacientes y el trabajo del día en un solo panel."
+      },
+      "en": {
+        "title": "The clinic day, on one screen",
+        "narration": "ControClinic brings the schedule, patients, and the day's work into one dashboard."
+      }
+    },
+    {
+      "id": "02-calendar",
+      "path": "/app/aura-clinic/appointments/calendar",
+      "auth": true,
+      "holdMs": 4500,
+      "hero": true,
+      "es": {
+        "title": "Agenda clara por doctor",
+        "narration": "Cada cita tiene doctor, hora y estado. El equipo ve el día sin cruzar horarios."
+      },
+      "en": {
+        "title": "A clear schedule for every doctor",
+        "narration": "Each visit has a doctor, a time, and a status. The team sees the day without double booking."
+      }
+    },
+    {
+      "id": "03-patients",
+      "path": "/app/aura-clinic/patients",
+      "auth": true,
+      "holdMs": 4000,
+      "es": {
+        "title": "Pacientes ordenados",
+        "narration": "El expediente, el contacto y el seguimiento quedan en la misma ficha."
+      },
+      "en": {
+        "title": "Patients in one list",
+        "narration": "The chart, contact details, and follow-up stay on the same patient record."
+      }
+    },
+    {
+      "id": "04-patient",
+      "path": "/app/aura-clinic/patients",
+      "auth": true,
+      "holdMs": 4500,
+      "openFirstPatient": true,
+      "es": {
+        "title": "La ficha completa",
+        "narration": "Desde la ficha se abren citas, historial, recetas y archivos del paciente."
+      },
+      "en": {
+        "title": "The full patient chart",
+        "narration": "From the chart, the team opens visits, records, prescriptions, and files."
+      }
+    },
+    {
+      "id": "05-records",
+      "path": "/app/aura-clinic/patients",
+      "auth": true,
+      "holdMs": 4500,
+      "openFirstRecord": true,
+      "es": {
+        "title": "Historial de la consulta",
+        "narration": "La nota clínica, el diagnóstico y el plan quedan guardados para la siguiente visita."
+      },
+      "en": {
+        "title": "The visit record",
+        "narration": "The clinical note, assessment, and plan stay ready for the next visit."
+      }
+    },
+    {
+      "id": "09-templates",
+      "path": "/app/aura-clinic/settings/templates",
+      "auth": true,
+      "holdMs": 5500,
+      "openTemplates": true,
+      "es": {
+        "title": "Historial para cada especialidad",
+        "narration": "El historial se adapta a cada especialidad. Hay plantillas listas para pediatría, odontología, ginecología y más, y la clínica puede crear las suyas."
+      },
+      "en": {
+        "title": "Records for every specialty",
+        "narration": "The visit record adapts to each specialty. Ready-made templates cover pediatrics, dentistry, gynecology, and more, and the clinic can add its own."
+      }
+    },
+    {
+      "id": "06-prescriptions",
+      "path": "/app/aura-clinic/prescriptions",
+      "auth": true,
+      "holdMs": 4000,
+      "es": {
+        "title": "Recetas ligadas al paciente",
+        "narration": "La receta sale del historial y se puede consultar o imprimir cuando haga falta."
+      },
+      "en": {
+        "title": "Prescriptions tied to the chart",
+        "narration": "The prescription comes from the visit and can be reviewed or printed when needed."
+      }
+    },
+    {
+      "id": "07-booking",
+      "path": "/c/aura-clinic",
+      "auth": false,
+      "holdMs": 4500,
+      "es": {
+        "title": "El paciente reserva solo",
+        "narration": "La página pública muestra el equipo, el horario y un formulario de reserva."
+      },
+      "en": {
+        "title": "Patients book on their own",
+        "narration": "The public page shows the team, the hours, and a booking form."
+      }
+    },
+    {
+      "id": "08-invoices",
+      "path": "/app/aura-clinic/invoices",
+      "auth": true,
+      "holdMs": 4000,
+      "es": {
+        "title": "Cobros del consultorio",
+        "narration": "Las facturas muestran lo cobrado, lo pendiente y el cierre del mes."
+      },
+      "en": {
+        "title": "Clinic billing",
+        "narration": "Invoices show what is paid, what is pending, and how the month is closing."
+      }
+    }
+  ],
+  "intro": {
+    "es": { "title": "Software para clínicas", "narration": "Así trabaja una clínica. Esto es ControClinic." },
+    "en": { "title": "Clinic software", "narration": "This is how a clinic works. This is ControClinic." }
+  },
+  "outro": {
+    "es": { "title": "Empieza gratis", "narration": "Crea tu clínica gratis. Sin tarjeta y sin límite de tiempo." },
+    "en": { "title": "Start free", "narration": "Create your clinic for free. No card, and no time limit." }
+  }
+}

@@ -24,3 +24,8 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/marketing/demo-video/node_modules
+/marketing/demo-video/output
+/marketing/demo-video/voices
+/marketing/demo-video/.env
+/marketing/demo-video/.venv

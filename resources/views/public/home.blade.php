@@ -1,6 +1,17 @@
+@php
+    $demoLocale = in_array(app()->getLocale(), ['es', 'en'], true) ? app()->getLocale() : 'es';
+    $demoVideo = 'videos/demo/demo-'.$demoLocale.'.mp4';
+    $heroVideo = 'videos/demo/hero-'.$demoLocale.'.mp4';
+    $heroPoster = 'videos/demo/hero-'.$demoLocale.'.jpg';
+    $hasDemoVideo = file_exists(public_path($demoVideo));
+    $hasHeroVideo = file_exists(public_path($heroVideo));
+    $demoVideoUrl = $hasDemoVideo ? asset($demoVideo).'?v='.filemtime(public_path($demoVideo)) : null;
+    $heroVideoUrl = $hasHeroVideo ? asset($heroVideo).'?v='.filemtime(public_path($heroVideo)) : null;
+    $heroPosterUrl = file_exists(public_path($heroPoster)) ? asset($heroPoster).'?v='.filemtime(public_path($heroPoster)) : null;
+@endphp
 <x-public-layout>
     {{-- Hero Section --}}
-    <section class="relative pt-32 pb-20 lg:pt-40 lg:pb-32">
+    <section class="relative pt-32 pb-20 lg:pt-40 lg:pb-32" x-data="{ demoOpen: false }" @keydown.escape.window="demoOpen = false">
         {{-- Background (clipped separately so content is not cut off on mobile) --}}
         <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <div class="absolute inset-0 bg-gradient-to-br from-indigo-50 via-white to-purple-50"></div>
@@ -37,12 +48,12 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                             </svg>
                         </a>
-                        <a href="#demo" class="inline-flex w-full sm:w-auto items-center justify-center px-6 sm:px-8 py-4 bg-white hover:bg-gray-50 text-gray-700 text-base sm:text-lg font-semibold rounded-xl border-2 border-gray-200 hover:border-gray-300 transition-all">
+                        <button type="button" @click="demoOpen = true" class="inline-flex w-full sm:w-auto items-center justify-center px-6 sm:px-8 py-4 bg-white hover:bg-gray-50 text-gray-700 text-base sm:text-lg font-semibold rounded-xl border-2 border-gray-200 hover:border-gray-300 transition-all">
                             <svg class="w-5 h-5 mr-2 text-indigo-600" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
                             </svg>
                             {{ __('public.home_cta_demo') }}
-                        </a>
+                        </button>
                     </div>
 
                     {{-- Trust badges --}}
@@ -78,10 +89,17 @@
                             <div class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-green-400 shrink-0"></div>
                             <div class="min-w-0 flex-1 mx-1 sm:mx-4">
                                 <div class="bg-white rounded-md px-2 sm:px-3 py-1 text-[10px] sm:text-sm text-gray-400 text-center truncate">
-                                    app.controclinic.com/demo
+                                    app.controclinic.com/aura-clinic
                                 </div>
                             </div>
                         </div>
+                        @if($hasHeroVideo)
+                        <button type="button" class="block w-full text-left" @click="demoOpen = true">
+                            <video class="w-full h-auto bg-gray-50" autoplay muted loop playsinline poster="{{ $heroPosterUrl }}" aria-label="{{ __('public.home_hero_preview_alt') }}">
+                                <source src="{{ $heroVideoUrl }}" type="video/mp4">
+                            </video>
+                        </button>
+                        @else
                         {{-- Dashboard preview --}}
                         <div class="p-3 sm:p-4 bg-gray-50">
                             <div class="space-y-3 sm:space-y-4">
@@ -127,8 +145,10 @@
                                 </div>
                             </div>
                         </div>
+                        @endif
                     </div>
 
+                    @unless($hasHeroVideo)
                     {{-- Floating elements (desktop only — avoids horizontal bleed on mobile) --}}
                     <div class="hidden sm:block absolute -bottom-6 -left-6 bg-white rounded-xl shadow-lg p-4 border border-gray-100 animate-bounce" style="animation-duration: 3s;">
                         <div class="flex items-center gap-3">
@@ -143,7 +163,29 @@
                             </div>
                         </div>
                     </div>
+                    @endunless
                 </div>
+            </div>
+        </div>
+
+        <div x-show="demoOpen" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="demo-video-title">
+            <div class="absolute inset-0 bg-gray-900/70" @click="demoOpen = false"></div>
+            <div class="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between gap-4 px-4 py-3 border-b border-gray-200">
+                    <h2 id="demo-video-title" class="text-base sm:text-lg font-semibold text-gray-900">{{ __('public.home_demo_title') }}</h2>
+                    <button type="button" class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100" @click="demoOpen = false">
+                        {{ __('public.home_demo_close') }}
+                    </button>
+                </div>
+                @if($hasDemoVideo)
+                    <video class="w-full bg-black" controls playsinline preload="metadata" poster="{{ $heroPosterUrl }}">
+                        <source src="{{ $demoVideoUrl }}" type="video/mp4">
+                    </video>
+                @else
+                    <div class="p-8 text-center text-gray-600">
+                        {{ __('public.home_demo_title') }}
+                    </div>
+                @endif
             </div>
         </div>
     </section>
